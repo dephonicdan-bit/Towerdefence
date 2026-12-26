@@ -15,7 +15,7 @@
 <div id="hurt"></div>
 
 <div class="top home-only">
-  <div id="bag"></div>
+  <div class="line"><div id="bag"></div><button data-act="menu">Menu</button></div>
   <button id="goal" data-act="goal"></button>
 </div>
 <div class="bottom home-only">
@@ -33,10 +33,18 @@
   </div>
 </div>
 <div class="purse battle-only"><b id="coins">0</b><span>coins</span></div>
-<p id="tip" class="battle-only" hidden>You can afford a tower. Tap a stone ring.</p>
+<p id="tip" class="battle-only" hidden>You can afford a tower. Tap a plus sign.</p>
 
 <p id="toast" role="status" hidden></p>
 <aside id="panel" hidden></aside>
+
+<div id="dim" hidden></div>
+<div id="spot" hidden></div>
+<div id="coach" hidden>
+  <img id="coachFace" alt="">
+  <div><p id="coachText" role="status"></p><small id="coachCount"></small></div>
+  <button id="coachBtn" class="go" data-act="coach"></button>
+</div>
 <div id="loading"><h1>Hearth and Hill</h1><p id="loadText">Lighting the fire…</p></div>
 
 <script>

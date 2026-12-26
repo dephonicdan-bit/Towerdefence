@@ -134,6 +134,7 @@ export class Home {
     c.lookAt(0, lerp(0.2, 0, clamp(aspect, 0, 1)), 0);
     this.scene.fog.near = d + 16; this.scene.fog.far = d + 60;
   }
+  screen(x, y, z) { w.set(x, y, z).project(this.camera); return { x: (w.x + 1) / 2, y: (1 - w.y) / 2 }; }
   drag(dx) { this.orbit = clamp(this.orbit - dx * 0.006, -0.85, 0.85); }
   pinch(f) { this.zoom = clamp(this.zoom / f, 0.5, 1.2); }
 }

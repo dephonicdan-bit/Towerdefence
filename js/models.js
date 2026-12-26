@@ -1,5 +1,6 @@
 // Every character, structure and object in the game, built from primitives.
 import * as THREE from 'three';
+import { TOWERS } from './data.js';
 import { box, ball, cyl, cone, ring, merge, mesh, solid, glow } from './kit.js';
 
 /* ---------- characters ---------- */
@@ -128,6 +129,35 @@ export function tower(type, level = 1) {
     const arm = g.arm = mesh([[box(0.12, 0.1, 1.5), wood, [0, 0, -0.55]], [cyl(0.24, 0.14, 0.18, 8), 0x5a3a20, [0, 0.08, -1.25]], [ball(0.2 + level * 0.02, 0), 0x86888c, [0, 0.24, -1.25]], [box(0.34, 0.34, 0.3), 0x6d7076, [0, -0.08, 0.28]]]);
     arm.position.set(0, 1.05, 0.15); arm.rotation.x = -0.45; head.add(arm);
     g.muzzle = 1.9;
+  } else if (type === 'ballista') {
+    const wood = level > 2 ? 0x7a3f2a : 0x9b6d42, k = 1 + level * 0.08;
+    g.add(mesh([[cyl(0.85, 1, 0.5, 6), 0x9a978f, [0, 0.25, 0]], [cyl(0.3, 0.45, 0.8, 6), wood, [0, 0.85, 0]], [cyl(0.5, 0.36, 0.14, 8), 0x4e545c, [0, 1.28, 0]]]));
+    head.position.y = 1.5;
+    head.add(mesh([
+      [box(0.26, 0.2, 1.7 * k), wood, [0, 0, 0]], [box(0.95 * k, 0.12, 0.16), 0x4e545c, [-0.42 * k, 0.04, 0.52], [0, 0.45, 0]], [box(0.95 * k, 0.12, 0.16), 0x4e545c, [0.42 * k, 0.04, 0.52], [0, -0.45, 0]],
+      [box(0.03, 0.03, 0.95), 0xfff0c9, [-0.42 * k, 0.1, 0.02], [0, 1.05, 0]], [box(0.03, 0.03, 0.95), 0xfff0c9, [0.42 * k, 0.1, 0.02], [0, -1.05, 0]],
+      [box(0.09, 0.09, 1.7), 0xe3c08f, [0, 0.16, 0.2]], [cone(0.14, 0.36, 4), 0xdfe5ea, [0, 0.16, 1.2], [1.57, 0, 0]], [cyl(0.14, 0.14, 0.5, 8), 0x8d9096, [0, 0, -0.75], [0, 0, 1.57]],
+      ...(level > 1 ? [[ball(0.12, 0), 0xf2c14e, [-0.82 * k, 0.08, 0.32]], [ball(0.12, 0), 0xf2c14e, [0.82 * k, 0.08, 0.32]]] : []),
+    ]));
+    g.muzzle = 1.7;
+  } else if (type === 'brazier') {
+    const h = 0.8 + level * 0.12;
+    g.add(mesh([[cyl(0.75, 0.95, 0.35, 7), 0x7d7671, [0, 0.17, 0]], [cyl(0.24, 0.4, h, 6), 0x5e5a5c, [0, h / 2 + 0.3, 0]], [cyl(0.72, 0.34, 0.45, 8), level > 2 ? 0xc99a3a : 0x3f4248, [0, h + 0.5, 0]], [cyl(0.76, 0.76, 0.08, 8), level > 1 ? 0xf2c14e : 0x5e6066, [0, h + 0.73, 0]]]));
+    head.position.y = h + 0.75;
+    head.add(mesh([[cone(0.52, 0.95 + level * 0.12, 6), 0xff7a24, [0, 0.42, 0]], [cone(0.3, 0.6, 5), 0xffb63a, [0.3, 0.26, 0.12]], [cone(0.28, 0.55, 5), 0xffb63a, [-0.26, 0.25, 0.2]], [cone(0.26, 0.6, 5), 0xffe27a, [0, 0.28, 0.32]], [cone(0.26, 0.6, 5), 0xffe27a, [0, 0.28, -0.32]]], { lit: false }));
+    g.muzzle = h + 1.3;
+  } else if (type === 'drum') {
+    const r = 0.62 + level * 0.05;
+    g.add(mesh([[cyl(0.9, 1, 0.25, 8), 0x9b6d42, [0, 0.12, 0]], ...[-1, 1].flatMap(s => [[box(0.14, 1.9, 0.14), 0x6b2415, [s * 0.85, 1.1, 0]], [ball(0.15, 0), 0xf2c14e, [s * 0.85, 2.1, 0]]]), [box(2, 0.14, 0.16), 0x6b2415, [0, 1.95, 0]], [box(0.5, 0.75, 0.04), ROOFS[level - 1], [0, 1.5, -0.1]]]));
+    head.position.y = g.baseY = 0.75;
+    head.add(mesh([[cyl(r, r * 0.8, 0.8, 10), 0xa8322d, [0, 0, 0]], [cyl(r * 0.96, r * 0.96, 0.06, 10), 0xf3e2bd, [0, 0.42, 0]], [cyl(r * 1.05, r * 1.05, 0.1, 10), 0xf2c14e, [0, 0.34, 0]], [cyl(r * 0.88, r * 0.88, 0.1, 10), 0xf2c14e, [0, -0.34, 0]]]));
+    g.muzzle = 1.4;
+  } else if (type === 'storm') {
+    const h = 2 + level * 0.25;
+    g.add(mesh([[cyl(0.8, 0.98, 0.35, 6), 0x55506e, [0, 0.17, 0]], [cyl(0.2, 0.5, h, 6), 0x6d668c, [0, h / 2 + 0.3, 0]], ...Array.from({ length: 2 + level }, (_, i) => [ring(0.5 - i * 0.06, 0.055, 10), 0xe0a052, [0, 0.8 + i * 0.42, 0], [1.57, 0, 0]]), ...[0, 1, 2].map(i => [cone(0.09, 0.8, 4), 0xe0a052, [Math.sin(i * 2.09) * 0.36, h + 0.55, Math.cos(i * 2.09) * 0.36], [Math.cos(i * 2.09) * 0.35, 0, -Math.sin(i * 2.09) * 0.35]])]));
+    head.position.y = h + 0.85;
+    head.add(mesh([[ball(0.3 + level * 0.04, 1), 0xbfe9ff]], { lit: false, jitter: 0.2 }));
+    g.muzzle = h + 0.85;
   } else {
     const h = 0.9 + level * 0.18;
     g.add(mesh([
@@ -223,8 +253,8 @@ export function makeIcons(renderer) {
     ...Object.fromEntries(Object.keys(THINGS).map(k => [k, () => thing(k)])),
     ...Object.fromEntries(Object.keys(OBJECTS).map(k => [k, () => object(k)])),
     seat2: () => object('seat', 2), table2: () => object('table', 2),
-    archer: () => tower('archer'), catapult: () => tower('catapult'), frost: () => tower('frost'),
-    ...Object.fromEntries(['slime', 'goblin', 'chief', 'ogre', 'toad', 'king'].map(k => [k, () => actor(k)])),
+    ...Object.fromEntries(Object.keys(TOWERS).map(k => [k, () => tower(k)])),
+    ...Object.fromEntries(['hero', 'slime', 'goblin', 'chief', 'ogre', 'toad', 'king'].map(k => [k, () => actor(k)])),
   };
   renderer.setPixelRatio(1); renderer.setSize(112, 112, false); renderer.setClearColor(0, 0);
   const b = new THREE.Box3(), c = new THREE.Vector3(), s = new THREE.Vector3();
