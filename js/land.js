@@ -107,7 +107,7 @@ export function buildLand(id) {
     glows.push(mesh(shrooms, { lit: false }));
   }
   const clouds = [];
-  for (let i = 0; i < 11; i++) { const x = -70 + i * 14, y = 17 + rnd() * 16, s = 2 + rnd() * 2.6; for (let k = -1; k < 2; k++) clouds.push([ball(s * (k ? 0.75 : 1), 1), id === 'meadow' ? 0xfff3e0 : 0xb9cdb2, [x + k * s * 1.2, y, -92], null, [1.3, 0.55, 0.7]]); }
+  for (let i = 0; i < 9; i++) { const x = -76 + i * 19 + rnd() * 6, y = 27 + (i % 3) * 7 + rnd() * 3, s = 1.6 + rnd() * 1.6; for (let k = -1; k < 2; k++) clouds.push([ball(s * (k ? 0.75 : 1), 1), id === 'meadow' ? 0xfff3e0 : 0xb9cdb2, [x + k * s * 1.2, y, -92], null, [1.3, 0.55, 0.7]]); }
   const cloudMesh = mesh(clouds, { lit: false, jitter: 0.02 }); cloudMesh.material = cloudMesh.material.clone(); cloudMesh.material.fog = false; glows.push(cloudMesh);
   scene.add(...glows, sky(th.sky));
 
