@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Hearth and Hill</title>
+<meta name="claude:search" content="A cozy 3D tower defence game for phones. The player stands on a hilltop with a bow, builds towers with coins from slain goblins and ogres, and beats a boss for materials. Between waves they craft at a blacksmith table and furnace and furnish a small house and garden. Bright low-poly look, touch controls.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@500;700;800&family=Grenze+Gotisch:wght@600&display=swap">
+<link rel="stylesheet" href="css/style.css">
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js" } }</script>
+</head>
+<body data-mode="home">
+<canvas id="view" aria-label="3D game view"></canvas>
+<div id="hurt"></div>
+
+<div class="top home-only">
+  <div id="bag"></div>
+  <button id="goal" data-act="goal"></button>
+</div>
+<div class="bottom home-only">
+  <button id="buildBtn" data-act="build">Build</button>
+  <button id="defendBtn" class="go" data-act="maps">Defend the hill</button>
+  <button id="cancel" data-act="cancel" hidden>Cancel</button>
+</div>
+
+<div class="top battle-only">
+  <div id="wave"><span id="waveText"></span><i id="waveBar"></i></div>
+  <div class="hud">
+    <div class="health"><i id="hp"></i><span id="hpText"></span></div>
+    <button id="speed" data-act="speed" aria-label="Game speed">1×</button>
+    <button data-act="pause" aria-label="Pause">❚❚</button>
+  </div>
+</div>
+<div class="purse battle-only"><b id="coins">0</b><span>coins</span></div>
+<p id="tip" class="battle-only" hidden>You can afford a tower. Tap a stone ring.</p>
+
+<p id="toast" role="status" hidden></p>
+<aside id="panel" hidden></aside>
+<div id="loading"><h1>Hearth and Hill</h1><p id="loadText">Lighting the fire…</p></div>
+
+<script>
+  // If the 3D library or a file fails to load, say so instead of leaving a blank screen.
+  function loadFailed(why) { var t = document.getElementById('loadText'); if (t) t.textContent = 'The game could not start: ' + why; }
+  addEventListener('error', function (e) { if (e.target.tagName !== 'LINK') loadFailed(e.message || 'a file did not load. Check your connection and reopen the page.'); }, true);
+  addEventListener('unhandledrejection', function (e) { loadFailed(String(e.reason)); });
+</script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
