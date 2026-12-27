@@ -10,7 +10,7 @@ import { Tutor } from './tutor.js';
 const $ = id => document.getElementById(id), KEY = 'hold-the-hill-v1';
 const canvas = $('view'), renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
 renderer.toneMapping = THREE.NeutralToneMapping;
-const TOTAL = 6.02e6;       // bytes in the three model files, for the loading bar
+const TOTAL = 8e6;       // bytes in the three model files, for the loading bar
 await loadModels(n => { $('loadBar').style.width = Math.min(100, n / TOTAL * 100) + '%'; });
 const icons = makeIcons(renderer, [
   ...Object.keys(MATERIALS).map(id => [id, id]), ['coin', 'coin', { turn: 0.35 }], ['arrow', 'arrow', { turn: Math.PI / 2 - 0.3, tilt: 0.7 }],

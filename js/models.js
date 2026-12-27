@@ -1,4 +1,5 @@
 // Loads the Blender-made models (see art/) and gives them their finish.
+// Each file in models/ is a .glb wrapped in JSON, because the page host does not serve .glb files to every visitor.
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -32,7 +33,11 @@ export const toy = toyMaterial();
 export async function loadModels(progress) {
   const names = ['characters', 'towers', 'world'], got = {}, loader = new GLTFLoader();
   await Promise.all(names.map(async n => {
-    const g = await loader.loadAsync(new URL(`../models/${n}.glb`, import.meta.url).href, e => { got[n] = e.loaded; progress?.(Object.values(got).reduce((a, b) => a + b, 0)); });
+    const res = await fetch(new URL(`../models/${n}.json`, import.meta.url)); if (!res.ok) throw new Error(`models/${n}.json did not load (${res.status})`);
+    const reader = res.body.getReader(), text = new TextDecoder(); let body = '';
+    for (let part; !(part = await reader.read()).done;) { body += text.decode(part.value, { stream: true }); got[n] = body.length; progress?.(Object.values(got).reduce((a, b) => a + b, 0)); }
+    const raw = atob(JSON.parse(body).glb), bytes = new Uint8Array(raw.length); for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+    const g = await loader.parseAsync(bytes.buffer, '');
     for (const model of g.scene.children) library[model.name] = model.children.map(c => ({ name: c.name.split('.').pop().replace(model.name, '') || c.name, geo: c.geometry, at: c.position.clone() }));
   }));
 }
