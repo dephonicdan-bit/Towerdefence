@@ -1,9 +1,11 @@
 import * as THREE from './vendor/three.module.min.js';
 import { Surfer, ridgeAt, forward, TUNE, UNITS } from './physics.js';
+import { makeHands } from './hands.js';
 import { buildCourse, TIME_TO_BEAT } from './course.js';
 
 const $ = id => document.getElementById(id);
-const STEP = 1 / 120, BEST = 'surf-blueprint-best';
+// The 2 marks times set with the current movement; older ones were on slower rules.
+const STEP = 1 / 120, BEST = 'surf-blueprint-best-2';
 const COLOUR = { good: '#7dffb2', ok: '#ffe06b', bad: '#ff8f8f' };
 const course = buildCourse(), player = new Surfer(course);
 let best = null;
@@ -82,6 +84,8 @@ floor.rotation.x = -Math.PI / 2; scene.add(floor);
   scene.add(new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0x9cc0ff })));
 }
 
+const hands = makeHands();
+renderer.autoClear = false;
 const ring = new THREE.Mesh(new THREE.RingGeometry(1.5, 2.1, 40), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, depthTest: false, transparent: true }));
 ring.renderOrder = 2; ring.visible = false; scene.add(ring);
 const body = new THREE.Group();
@@ -95,7 +99,7 @@ const body = new THREE.Group();
 // ---------- steering ----------
 const keys = new Set();
 let touch = null, steer = 0;
-const REACH = 64; // pixels of thumb travel for full steer
+const REACH = 72; // pixels of thumb travel for full steer
 const view = $('view');
 view.addEventListener('pointerdown', e => {
   if (touch && e.pointerType === 'touch' && touch.id !== e.pointerId) return; // first thumb wins
@@ -175,6 +179,7 @@ function finish() {
 }
 function handle(e) {
   if (e.type === 'land') {
+    hands.land(e.angle / 30);
     const units = Math.round(Math.abs(e.change) * UNITS);
     if (e.angle < TUNE.perfectAngle) say(`Perfect landing +${units}`, COLOUR.good);
     else if (e.angle < TUNE.cleanAngle) say(`Clean landing +${units}`, COLOUR.ok);
@@ -201,7 +206,7 @@ function resize() {
   // hold the sideways view steady: tall phones get a taller view, up to a limit
   const across = THREE.MathUtils.degToRad(w > h ? 100 : 64);
   camera.fov = Math.min(w > h ? 75 : 96, THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(across / 2) / camera.aspect)));
-  camera.updateProjectionMatrix();
+  camera.updateProjectionMatrix(); hands.resize(camera.aspect);
 }
 addEventListener('resize', resize); resize();
 
@@ -218,7 +223,7 @@ function draw(dt, blend) {
   roll += ((player.on ? -player.on.side * 0.07 : 0) - steer * 0.05 - roll) * ease;
   body.visible = chase; body.position.set(x, y, z); body.rotation.set(0, -yaw, roll * 3);
   camera.rotation.set(pitch, -yaw, roll, 'YXZ');
-  camera.position.set(x, y + 0.8, z);
+  camera.position.set(x, y + 0.45, z); // chest height
   if (chase) {
     const f = forward(yaw); camera.position.x -= f.x * 9; camera.position.z -= f.z * 9; camera.position.y += 3.4;
     if (player.on) { camera.position.x += player.on.n.x * 2.5; camera.position.z += player.on.n.z * 2.5; }
@@ -234,7 +239,10 @@ function draw(dt, blend) {
     ring.scale.setScalar(Math.max(1, V.set(hit.x - x, hit.y - y, hit.z - z).length() / 22));
     ring.material.color.set(hit.angle < TUNE.perfectAngle ? COLOUR.good : hit.angle < TUNE.cleanAngle ? COLOUR.ok : COLOUR.bad);
   }
-  renderer.render(scene, camera);
+  renderer.clear(); renderer.render(scene, camera);
+  if (chase) return;
+  hands.update(dt, { moving: state === 'run', speed: Math.min(1, player.speed / 60), steer, side: player.on ? -player.on.side : 0 });
+  renderer.clearDepth(); renderer.render(hands.scene, hands.camera);
 }
 function hud() {
   $('time').textContent = fmt(player.time);
@@ -243,8 +251,8 @@ function hud() {
   pips.forEach((el, i) => el.classList.toggle('on', i <= player.ramp));
   let tip = '';
   if (!best && player.ramp < 3) {
-    if (player.on) tip = player.on.side < 0 ? 'Ramp on your right: steer right' : 'Ramp on your left: steer left';
-    else tip = 'Steer over the next ramp';
+    if (player.on) tip = player.on.side < 0 ? 'Hold right. Ease off to go faster' : 'Hold left. Ease off to go faster';
+    else tip = 'Line up with the next ramp';
   }
   if ($('tip').textContent !== tip) $('tip').textContent = tip;
 }
@@ -272,4 +280,4 @@ $('menuTimes').textContent = `Time to beat: ${fmt(TIME_TO_BEAT)} seconds` + (bes
 snap(); requestAnimationFrame(frame);
 
 // lets the browser test drive the game frame by frame
-window.surf = { player, course, advance, stop: () => { running = false; }, setSteer: v => { touch = { id: -1, x: 0, v }; }, get state() { return state; } };
+window.surf = { hands, player, course, advance, stop: () => { running = false; }, setSteer: v => { touch = { id: -1, x: 0, v }; }, get state() { return state; } };

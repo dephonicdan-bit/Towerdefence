@@ -4,6 +4,7 @@ A Counter-Strike style surf course for the phone browser. Plain shapes for now: 
 
 - `physics.js` surf movement and every number that sets the feel (`TUNE`)
 - `course.js` the ramps as a list, and `TIME_TO_BEAT`
+- `hands.js` first person hands, the knife and its tricks (looks only)
 - `game.js`, `index.html` 3D view, touch and keyboard steering, timer, screens
 - `vendor/` three.js 0.160 (MIT)
 

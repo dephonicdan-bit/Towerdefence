@@ -6,7 +6,7 @@
 //   shift   metres sideways from the previous line, + is right
 import { TUNE, ridgeAt, forward, right } from './physics.js';
 
-export const TIME_TO_BEAT = 42;
+export const TIME_TO_BEAT = 35;
 
 const LIST = [
   { side: 1, length: 95, slope: [-0.32, 0.02] },
@@ -27,7 +27,7 @@ const CLEARANCE = 6; // metres you drop onto the next ramp; more is easier to re
 const HALF = 13, STEEP = 4 / 3, LINE = 6; // 53 degrees; anything under 45.6 could be stood on
 
 export function buildCourse() {
-  const ramps = [], start = 20;
+  const ramps = [], start = 26;
   let at = { x: 0, y: 0, z: 0 }, heading = 0, energy = start * start, exit = 0;
   const drag = metres => { energy *= Math.exp(-2 * TUNE.drag * metres); };
   for (const o of LIST) {

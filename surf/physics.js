@@ -6,20 +6,25 @@
 //  - Touching a ramp removes only the part of your velocity that points into it, so landing
 //    along the slope keeps your speed and slamming into it does not.
 //  - Steering turns you without costing speed. Steering into a ramp holds you up on it.
-// Three things are ours, not Source's: the landing bonus, help staying below the ridge, and a
-// little air resistance so speed settles instead of climbing to the limit on every run.
+// Ours, not Source's: the landing bonus, a little air resistance so speed settles, and help for
+// thumbs. Any touch towards a ramp keeps you on it, and in the air you drift towards the next one.
+// Let go, or steer away, and you still fall.
 export const TUNE = {
   gravity: 20,
   steerAccel: 46,     // sideways push on a ramp at full steer
   airAccel: 30,       // sideways push in the air at full steer
   climbDamping: 2.5,  // higher = steadier height while steering into a ramp
+  lightHold: 0.45,    // hold you get from the lightest touch towards a ramp: a slow slide down it
+  edgeMargin: 5,      // while you hold at all, how far above the bottom edge you are kept
+  airAssist: 0.7,     // how strongly you drift towards the next ramp; your own steering wins
+  edgeForgive: 5,     // metres below the front edge of a ramp that still count as landing on it
   ridgeMargin: 4,     // how far below the ridge full steer settles
-  drag: 0.0015,       // air resistance, times speed squared; keeps late ramps readable
+  drag: 0.001,       // air resistance, times speed squared; keeps late ramps readable
   radius: 0.9,
   maxSpeed: 87.5,     // 3500 units, Counter-Strike's usual limit
   minAirTime: 0.3,    // shorter hops do not count as landings
-  perfectAngle: 9, perfectBonus: 3,
-  cleanAngle: 14, cleanBonus: 1.2,
+  perfectAngle: 9, perfectBonus: 4,
+  cleanAngle: 14, cleanBonus: 2,
   hardAngle: 20,
 };
 export const UNITS = 40;
@@ -95,19 +100,23 @@ export class Surfer {
 
     const on = this.on;
     // d < 0 means the ridge is on the right, so steering right is steering into the ramp.
-    const into = on ? -on.side * steer : 0;
+    let into = on ? -on.side * steer : 0;
+    if (into > 0.05) into = T.lightHold + (1 - T.lightHold) * into;
     if (on && into > 0) {
       const before = this.speed, u = dot(v, on.up);
       let next = u + into * T.steerAccel * on.n.y * dt;
       next -= next * T.climbDamping * into * dt;
       const slant = Math.abs(on.d) * Math.hypot(1, on.steep) - T.ridgeMargin;
       next = Math.min(next, 2.5 * slant);
+      const room = (on.half - Math.abs(on.d)) * Math.hypot(1, on.steep) - T.edgeMargin;
+      next = Math.max(next, Math.min(3, -2.5 * room));
       v.x += on.up.x * (next - u); v.y += on.up.y * (next - u); v.z += on.up.z * (next - u);
       this.setSpeed(before); // steering changes direction, never speed
-    } else if (steer) {
+    } else {
+      const turn = on ? steer : Math.max(-1, Math.min(1, steer + this.assist() * (1 - 0.7 * Math.abs(steer))));
       const h = Math.hypot(v.x, v.z);
       if (h > 0.5) {
-        const a = Math.min(steer * (on ? T.steerAccel : T.airAccel) * dt / h, 0.1);
+        const a = Math.max(-0.1, Math.min(turn * (on ? T.steerAccel : T.airAccel) * dt / h, 0.1));
         const c = Math.cos(a), s = Math.sin(a), x = v.x;
         v.x = x * c - v.z * s; v.z = x * s + v.z * c;
       }
@@ -122,7 +131,7 @@ export class Surfer {
       if (!hit || p.y < hit.base) continue;
       const gap = (p.y - hit.height) * hit.n.y - T.radius;
       if (gap > 0) continue;
-      if (gap < -2.5) { // ran into the end of a ramp instead of landing on it
+      if (gap < (hit.s < 12 ? -T.edgeForgive : -2.5)) { // ran into the end of a ramp instead of landing on it
         this.blocked = true; v.x *= -0.1; v.z *= -0.1; events.push({ type: 'crash' }); break;
       }
       p.x -= hit.n.x * gap; p.y -= hit.n.y * gap; p.z -= hit.n.z * gap;
@@ -136,7 +145,7 @@ export class Surfer {
           events.push({ type: 'land', ramp: i, angle, change: this.speed - before });
         }
       }
-      this.on = { ...hit, steep: r.steep, ramp: i };
+      this.on = { ...hit, steep: r.steep, half: r.half, ramp: i };
       this.ramp = Math.max(this.ramp, i); this.air = 0;
       break;
     }
@@ -153,6 +162,17 @@ export class Surfer {
       this.falls++; this.spawn(this.ramp); events.push({ type: 'fall' });
     }
     return events;
+  }
+
+  // Steering that would line you up with the next ramp, scaled to a gentle nudge.
+  assist() {
+    let r = this.course.ramps[this.ramp], h = r && locate(r, this.p);
+    if (!h || h.s > r.length - 5) { r = this.course.ramps[this.ramp + 1]; h = r && locate(r, this.p); }
+    if (!r || this.blocked) return 0;
+    const e = ridgeAt(r, h ? h.s + 25 : 18), q = right(e.heading);
+    const want = Math.atan2(e.x - q.x * r.side * r.line - this.p.x, this.p.z - e.z + q.z * r.side * r.line);
+    const off = want - Math.atan2(this.v.x, -this.v.z);
+    return Math.max(-1, Math.min(1, Math.atan2(Math.sin(off), Math.cos(off)) * 5)) * TUNE.airAssist;
   }
 
   // Where you would land with no more steering, and at what angle.

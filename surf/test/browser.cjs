@@ -38,7 +38,13 @@ const server = http.createServer((q, s) => {
     await page.screenshot({ path: `${out}/${name}.png` }); return r;
   };
   for (const t of (process.argv[3] || '2,4.2,9,20').split(',')) await run(+t, 't' + t);
-  await page.tap('#camera'); await run(23, 'chase');
+  // freeze each knife trick part way through
+  for (const name of await page.evaluate(() => surf.hands.tricks)) {
+    await page.evaluate(n => { surf.hands.play(n); }, name);
+    const t = await page.evaluate(() => surf.player.time);
+    await run(t + 0.45, 'trick-' + name);
+  }
+  await page.tap('#camera'); await run(23, 'chase'); await page.tap('#camera');
   await page.setViewportSize({ width: 844, height: 390 }); await run(27, 'landscape');
   await page.setViewportSize({ width: 390, height: 844 });
   const end = await run(200, 'end'); await page.waitForTimeout(800); await page.screenshot({ path: `${out}/result.png` });
