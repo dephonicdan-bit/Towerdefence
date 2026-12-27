@@ -6,8 +6,6 @@
 //   shift   metres sideways from the previous line, + is right
 import { TUNE, ridgeAt, forward, right } from './physics.js';
 
-export const TIME_TO_BEAT = 35;
-
 const LIST = [
   { side: 1, length: 95, slope: [-0.32, 0.02] },
   { side: -1, length: 95, slope: [-0.32, 0.06], gap: 20 },

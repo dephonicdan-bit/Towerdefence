@@ -1,15 +1,17 @@
 import * as THREE from './vendor/three.module.min.js';
 import { Surfer, ridgeAt, forward, TUNE, UNITS } from './physics.js';
 import { makeHands } from './hands.js';
-import { buildCourse, TIME_TO_BEAT } from './course.js';
+import { loadModels, makeFigure, makeWeapon, light } from './models.js';
+import { SHOP, RANKS, rankFor, coinsFor } from './items.js';
+import { load, store, unlock } from './store.js';
+import * as audio from './audio.js';
+import { buildCourse } from './course.js';
 
 const $ = id => document.getElementById(id);
-// The 2 marks times set with the current movement; older ones were on slower rules.
-const STEP = 1 / 120, BEST = 'surf-blueprint-best-2';
+const STEP = 1 / 120;
 const COLOUR = { good: '#7dffb2', ok: '#ffe06b', bad: '#ff8f8f' };
 const course = buildCourse(), player = new Surfer(course);
-let best = null;
-try { best = Number(localStorage.getItem(BEST)) || null; } catch { /* storage can be off */ }
+const save = load(), set = save.settings;
 
 // ---------- scene ----------
 const SKY = 0x164ba6;
@@ -84,22 +86,16 @@ floor.rotation.x = -Math.PI / 2; scene.add(floor);
   scene.add(new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0x9cc0ff })));
 }
 
-const hands = makeHands();
+const hands = makeHands(renderer);
 renderer.autoClear = false;
 const ring = new THREE.Mesh(new THREE.RingGeometry(1.5, 2.1, 40), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, depthTest: false, transparent: true }));
 ring.renderOrder = 2; ring.visible = false; scene.add(ring);
-const body = new THREE.Group();
-{
-  const suit = new THREE.MeshBasicMaterial({ color: 0xff7a3d }), dark = new THREE.MeshBasicMaterial({ color: 0x0b2f78 });
-  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.38, 0.8, 6, 14), suit); torso.position.y = 0.05;
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.3, 18, 14), dark); head.position.y = 1.05;
-  body.add(torso, head); scene.add(body);
-}
+const body = new THREE.Group(); scene.add(body); light(scene, renderer);
 
 // ---------- steering ----------
 const keys = new Set();
 let touch = null, steer = 0;
-const REACH = 72; // pixels of thumb travel for full steer
+let reach = 72; // pixels of thumb travel for full steer, from the sensitivity setting
 const view = $('view');
 view.addEventListener('pointerdown', e => {
   if (touch && e.pointerType === 'touch' && touch.id !== e.pointerId) return; // first thumb wins
@@ -110,46 +106,26 @@ view.addEventListener('pointermove', e => {
   if (touch?.id !== e.pointerId) return;
   let d = e.clientX - touch.x;
   // drag the centre along, so turning back responds straight away
-  if (Math.abs(d) > REACH) { touch.x = e.clientX - Math.sign(d) * REACH; d = Math.sign(d) * REACH; }
-  touch.v = Math.abs(d) < 4 ? 0 : d / REACH;
+  if (Math.abs(d) > reach) { touch.x = e.clientX - Math.sign(d) * reach; d = Math.sign(d) * reach; }
+  touch.v = Math.abs(d) < 4 ? 0 : d / reach;
 });
 for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) view.addEventListener(t, e => { if (touch?.id === e.pointerId) touch = null; });
 addEventListener('keydown', e => {
   if (e.repeat) return;
   keys.add(e.code);
   if (e.code === 'KeyR' && state === 'run') begin();
+  if (e.code === 'Escape') { if (state === 'run') pause(); else if (state === 'paused') GO.resume(); }
 });
 addEventListener('keyup', e => keys.delete(e.code));
-document.addEventListener('touchmove', e => e.preventDefault(), { passive: false });
+view.addEventListener('touchmove', e => e.preventDefault(), { passive: false });
 function readSteer(dt) {
   const k = (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0);
   const want = touch ? touch.v : k;
   steer += (want - steer) * Math.min(1, dt * (touch ? 30 : 12));
 }
 
-// ---------- wind sound ----------
-let audio = null;
-function startSound() {
-  try {
-    if (audio) return void audio.ctx.resume();
-    const ctx = new (window.AudioContext || window.webkitAudioContext)();
-    const buf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate), d = buf.getChannelData(0);
-    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-    const src = ctx.createBufferSource(), filter = ctx.createBiquadFilter(), gain = ctx.createGain();
-    src.buffer = buf; src.loop = true; filter.type = 'bandpass'; filter.Q.value = 0.7; gain.gain.value = 0;
-    src.connect(filter).connect(gain).connect(ctx.destination); src.start();
-    audio = { ctx, filter, gain };
-  } catch { audio = null; }
-}
-function sound() {
-  if (!audio) return;
-  const k = state === 'run' ? Math.min(1, player.speed / 60) : 0, t = audio.ctx.currentTime;
-  audio.gain.gain.setTargetAtTime(k * k * (player.on ? 0.22 : 0.13), t, 0.08);
-  audio.filter.frequency.setTargetAtTime((player.on ? 500 : 250) + k * 900, t, 0.08);
-}
-
 // ---------- game flow ----------
-let state = 'menu', chase = false, acc = 0, prev = { ...player.p }, yaw = 0, pitch = 0, roll = 0, msgTimer = 0;
+let state = 'menu', screen = 'menu', acc = 0, prev = { ...player.p }, yaw = 0, pitch = 0, roll = 0, msgTimer = 0;
 $('progress').innerHTML = course.ramps.map(() => '<i></i>').join('');
 const pips = [...$('progress').children];
 const fmt = t => t.toFixed(2);
@@ -159,43 +135,137 @@ function say(text, colour = '#fff') {
   clearTimeout(msgTimer); msgTimer = setTimeout(() => { $('msg').style.opacity = 0; }, 900);
 }
 function snap() { prev = { ...player.p }; yaw = Math.atan2(player.v.x, -player.v.z); pitch = -0.2; roll = 0; }
-function show(id) { for (const s of ['menu', 'result', 'paused']) $(s).hidden = s !== id; $('hud').hidden = !!id; }
-function targetText() { return `Beat ${fmt(TIME_TO_BEAT)}` + (best ? ` · Your best ${fmt(best)}` : ''); }
+// id of a sheet, or null while playing
+function show(id) {
+  screen = id;
+  for (const s of document.querySelectorAll('.sheet')) s.hidden = s.id !== id;
+  $('hud').hidden = !!id;
+  if (id) $(id).scrollTop = 0;
+}
 function begin() {
   player.reset(); snap(); acc = 0; steer = 0; touch = null; state = 'run';
-  $('target').textContent = targetText(); $('msg').style.opacity = 0; show(null); startSound();
+  $('msg').style.opacity = 0; show(null);
 }
+const medal = rank => `<i class="medal ${rank ? rank.id : 'none'}" role="img" aria-label="${rank ? rank.name : 'No medal'}"></i>`;
+function pause() { if (state === 'run') { state = 'paused'; show('paused'); } }
+function menu() {
+  if (state !== 'menu') { player.reset(); snap(); steer = 0; state = 'menu'; }
+  $('menuTimes').innerHTML = save.best ? `${medal(rankFor(save.best))}Your best ${fmt(save.best)}` : 'Finish a run to earn your first medal';
+  $('ranks').innerHTML = RANKS.map(r => `<li>${medal(r)}<b>${fmt(r.time)}</b><span class="coin">${r.coins}</span></li>`).join('');
+  coins(); show('menu');
+}
+function coins() { for (const el of document.querySelectorAll('.coins')) el.textContent = save.coins; }
 function finish() {
-  state = 'done';
-  const t = player.time, first = best === null, record = first || t < best, before = best;
-  if (record) { best = t; try { localStorage.setItem(BEST, t); } catch { /* storage can be off */ } }
-  $('headline').textContent = fmt(t) + ' seconds';
-  $('verdict').textContent = t < TIME_TO_BEAT
-    ? `You beat the target by ${fmt(TIME_TO_BEAT - t)}.` + (record && !first ? ` New best, ${fmt(before - t)} faster.` : '')
-    : `${fmt(t - TIME_TO_BEAT)} off the target.` + (record && !first ? ` New best, ${fmt(before - t)} faster.` : '');
-  const rows = [['Time to beat', fmt(TIME_TO_BEAT)], ['Your best', fmt(best)], ['Top speed', `${Math.round(player.topSpeed * UNITS)} u/s`], ['Falls', player.falls]];
+  state = 'done'; audio.play('finish');
+  const t = player.time, before = save.best, record = before === null || t < before;
+  const rank = rankFor(t), earned = coinsFor(t), next = RANKS[(rank ? RANKS.indexOf(rank) : RANKS.length) - 1];
+  if (record) save.best = t;
+  save.coins += earned; store(save); coins();
+  $('headline').innerHTML = medal(rank) + `<span>${rank ? rank.name : 'No medal yet'}<small>${fmt(t)} seconds</small></span>`;
+  $('verdict').textContent = (record && before ? `New best, ${fmt(before - t)} faster. ` : '') + (next ? `${fmt(t - next.time)} off ${next.name.toLowerCase()}.` : 'That is the top rank.');
+  const rows = [['Your best', fmt(save.best)], ['Top speed', `${Math.round(player.topSpeed * UNITS)} u/s`], ['Falls', player.falls]];
   $('stats').innerHTML = rows.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('');
+  $('earned').textContent = earned;
   setTimeout(() => { if (state === 'done') show('result'); }, 600);
 }
 function handle(e) {
   if (e.type === 'land') {
     hands.land(e.angle / 30);
     const units = Math.round(Math.abs(e.change) * UNITS);
-    if (e.angle < TUNE.perfectAngle) say(`Perfect landing +${units}`, COLOUR.good);
-    else if (e.angle < TUNE.cleanAngle) say(`Clean landing +${units}`, COLOUR.ok);
-    else if (e.angle > TUNE.hardAngle) say(`Hard landing −${units}`, COLOUR.bad);
-  } else if (e.type === 'crash') say('Hit the edge', COLOUR.bad);
-  else if (e.type === 'fall') { say(`Back to ramp ${player.ramp + 1}`); snap(); }
+    if (e.angle < TUNE.perfectAngle) { say(`Perfect landing +${units}`, COLOUR.good); audio.play('perfect'); }
+    else if (e.angle < TUNE.cleanAngle) { say(`Clean landing +${units}`, COLOUR.ok); audio.play('clean'); }
+    else { audio.play('hard'); if (e.angle > TUNE.hardAngle) say(`Hard landing −${units}`, COLOUR.bad); }
+  } else if (e.type === 'crash') { say('Hit the edge', COLOUR.bad); audio.play('hard'); }
+  else if (e.type === 'fall') { say(`Back to ramp ${player.ramp + 1}`); audio.play('fall'); snap(); }
   else if (e.type === 'finish') finish();
 }
-$('start').onclick = $('again').onclick = $('restart').onclick = begin;
-$('camera').onclick = () => { chase = !chase; };
-$('resume').onclick = () => { state = 'run'; touch = null; show(null); startSound(); };
+
+// ---------- shop ----------
+let tab = 'characters', picked = null, thumbs = null;
+const itemOf = (kind, id) => SHOP[kind].find(i => i.id === id);
+// Shows an item on the player without unlocking it.
+function preview(kind, id) {
+  const on = { ...save.using, [kind]: id };
+  hands.wear(on.characters, on.weapons); body.clear(); body.add(makeFigure(on.characters, on.weapons));
+}
+function equipSaved() { preview('characters', save.using.characters); }
+// One small picture per item, drawn from the real models the first time the shop opens.
+function drawThumbs() {
+  thumbs = {};
+  try {
+    const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }), cam = new THREE.PerspectiveCamera(30, 1, 0.1, 30);
+    r.setSize(200, 200, false);
+    for (const kind in SHOP) for (const item of SHOP[kind]) {
+      const s = new THREE.Scene(); light(s, r, kind === 'characters' ? 1.5 : 0.8);
+      if (kind === 'characters') {
+        const f = makeFigure(item.id); f.rotation.y = PI_FRONT; s.add(f); cam.position.set(0, 0.76, 1.55); cam.lookAt(0, 0.74, 0);
+      } else {
+        const w = makeWeapon(item.id), box = new THREE.Box3(), size = new THREE.Vector3(); w.rotation.set(0.35, 0, -0.85); s.add(w);
+        box.setFromObject(w).getSize(size); box.getCenter(w.position).negate(); cam.position.set(0, 0, Math.max(size.x, size.y) * 1.95); cam.lookAt(0, 0, 0);
+      }
+      r.render(s, cam); thumbs[item.id] = r.domElement.toDataURL('image/png');
+    }
+    r.dispose(); r.forceContextLoss();
+  } catch { /* the cards still work without pictures */ }
+}
+const PI_FRONT = Math.PI - 0.5;
+function openShop() {
+  if (!thumbs) drawThumbs();
+  show('shop'); pickTab(tab); coins();
+}
+function pickTab(kind) {
+  tab = kind; equipSaved(); picked = save.using[kind];
+  for (const b of $('tabs').children) b.setAttribute('aria-selected', b.dataset.tab === kind);
+  $('items').innerHTML = SHOP[kind].map(i => `<button class="item" data-id="${i.id}"><img alt="" src="${thumbs[i.id] || 'data:,'}"><b>${i.name}</b><span></span></button>`).join('');
+  drawShop(); hands.face();
+  $('items').querySelector('[aria-pressed=true]').scrollIntoView({ block: 'nearest', inline: 'center' });
+}
+function drawShop() {
+  const item = itemOf(tab, picked), owned = save.owned[tab].includes(picked), using = save.using[tab] === picked, short = item.price - save.coins;
+  for (const b of $('items').children) {
+    const i = itemOf(tab, b.dataset.id), label = b.querySelector('span');
+    b.setAttribute('aria-pressed', i.id === picked);
+    const has = save.owned[tab].includes(i.id);
+    label.textContent = save.using[tab] === i.id ? 'In use' : has ? 'Unlocked' : i.price; label.className = has ? '' : 'coin';
+  }
+  $('itemName').textContent = item.name;
+  const buy = $('buy');
+  buy.disabled = using || (!owned && short > 0);
+  buy.textContent = using ? 'In use' : owned ? `Use ${item.name}` : short > 0 ? `${short} more coins needed` : `Unlock for ${item.price} coins`;
+}
+$('tabs').onclick = e => { const b = e.target.closest('button'); if (b) pickTab(b.dataset.tab); };
+$('items').onclick = e => { const b = e.target.closest('button'); if (b) { picked = b.dataset.id; preview(tab, picked); hands.face(); b.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' }); drawShop(); } };
+$('buy').onclick = () => {
+  const isNew = !save.owned[tab].includes(picked);
+  if (!unlock(save, tab, picked)) return audio.play('no');
+  store(save); coins(); drawShop(); if (isNew) audio.play('unlock');
+  if (tab === 'weapons') hands.play();
+};
+
+// ---------- settings and audio ----------
+function applySettings() {
+  reach = 128 - set.sensitivity * 1.12; // 50 gives 72 pixels
+  audio.setVolume(set.music, set.effects);
+}
+for (const el of document.querySelectorAll('[data-set]')) {
+  const key = el.dataset.set, number = el.type === 'range', out = number && el.parentElement.querySelector('output');
+  const paint = () => { if (out) { out.textContent = el.value; el.style.setProperty('--fill', el.value + '%'); } };
+  if (number) el.value = set[key]; else el.checked = set[key];
+  paint();
+  el.addEventListener(number ? 'input' : 'change', () => { set[key] = number ? +el.value : el.checked; paint(); applySettings(); store(save); });
+  if (key === 'effects') el.addEventListener('change', () => audio.play('perfect')); // so you can hear the level
+}
+
+const GO = { play: begin, menu, shop: openShop, settings: () => show('settings'), audio: () => show('audio'), pause, resume: () => { state = 'run'; touch = null; show(null); } };
+document.addEventListener('click', e => {
+  audio.wake();
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.id !== 'buy') audio.play('tap');
+  if (b.dataset.go) { if (screen === 'shop') equipSaved(); GO[b.dataset.go](); }
+});
+document.addEventListener('touchend', () => audio.wake(), { passive: true });
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden) return;
-  keys.clear();
-  if (state === 'run') { state = 'paused'; show('paused'); }
-  audio?.ctx.suspend();
+  if (document.hidden) { keys.clear(); pause(); audio.sleep(); } else audio.wake();
 });
 addEventListener('blur', () => keys.clear());
 
@@ -220,18 +290,20 @@ function draw(dt, blend) {
     const look = player.on ? Math.atan2(v.y, flat) * 0.8 - 0.1 : Math.max(-0.5, Math.atan2(v.y, flat) * 0.6 - 0.16);
     pitch += (look - pitch) * ease * 0.6;
   }
-  roll += ((player.on ? -player.on.side * 0.07 : 0) - steer * 0.05 - roll) * ease;
-  body.visible = chase; body.position.set(x, y, z); body.rotation.set(0, -yaw, roll * 3);
+  const tilt = set.tilt ? 1 : 0;
+  roll += (((player.on ? -player.on.side * 0.07 : 0) - steer * 0.05) * tilt - roll) * ease;
+  const chase = set.behind && (state === 'run' || state === 'done' || state === 'paused');
+  body.visible = chase; body.position.set(x, y, z); body.rotation.set(0, -yaw, -steer * 0.25 + (player.on ? -player.on.side * 0.2 : 0));
   camera.rotation.set(pitch, -yaw, roll, 'YXZ');
   camera.position.set(x, y + 0.45, z); // chest height
   if (chase) {
-    const f = forward(yaw); camera.position.x -= f.x * 9; camera.position.z -= f.z * 9; camera.position.y += 3.4;
-    if (player.on) { camera.position.x += player.on.n.x * 2.5; camera.position.z += player.on.n.z * 2.5; }
+    const f = forward(yaw); camera.position.x -= f.x * 5.4; camera.position.z -= f.z * 5.4; camera.position.y += 1.7;
+    if (player.on) { camera.position.x += player.on.n.x * 1.6; camera.position.z += player.on.n.z * 1.6; }
   }
   // the floor follows in whole grid squares, so it looks endless and still
   floor.position.set(Math.round(x / 40) * 40, lowest, Math.round(z / 40) * 40);
 
-  const hit = state === 'run' && player.air > 0.12 ? player.predict() : null;
+  const hit = set.ring && state === 'run' && player.air > 0.12 ? player.predict() : null;
   ring.visible = !!hit;
   if (hit) {
     N.set(hit.n.x, hit.n.y, hit.n.z); ring.position.set(hit.x, hit.y, hit.z).addScaledVector(N, 0.3);
@@ -241,7 +313,8 @@ function draw(dt, blend) {
   }
   renderer.clear(); renderer.render(scene, camera);
   if (chase) return;
-  hands.update(dt, { moving: state === 'run', speed: Math.min(1, player.speed / 60), steer, side: player.on ? -player.on.side : 0 });
+  hands.update(dt, { moving: state === 'run' || screen === 'menu' || screen === 'shop', speed: Math.min(1, player.speed / 60), steer, side: player.on ? -player.on.side : 0,
+    stage: screen === 'menu' || screen === 'shop' ? 1 : 0, figure: screen === 'shop' && tab === 'characters' });
   renderer.clearDepth(); renderer.render(hands.scene, hands.camera);
 }
 function hud() {
@@ -249,8 +322,10 @@ function hud() {
   $('units').textContent = Math.round(player.speed * UNITS);
   $('knob').style.transform = `translateX(${steer * 80}px)`;
   pips.forEach((el, i) => el.classList.toggle('on', i <= player.ramp));
+  const chase = RANKS.find(r => player.time <= r.time); // best rank still in reach
+  const goal = chase ? `${chase.name} ${fmt(chase.time)}` : 'Keep going'; if ($('target').textContent !== goal) $('target').textContent = goal;
   let tip = '';
-  if (!best && player.ramp < 3) {
+  if (!save.best && player.ramp < 3) {
     if (player.on) tip = player.on.side < 0 ? 'Hold right. Ease off to go faster' : 'Hold left. Ease off to go faster';
     else tip = 'Line up with the next ramp';
   }
@@ -268,16 +343,22 @@ function advance(dt) {
     for (const k of ['x', 'y', 'z']) { player.p[k] += player.v[k] * dt * 0.5; player.v[k] *= 1 - dt; }
     prev = { ...player.p };
   }
+  if (window.surf.quiet) return; // tests skip the drawing they will not look at
   draw(dt, state === 'run' ? acc / STEP : 1); hud();
 }
 let last = performance.now(), running = true;
 function frame(now) {
   if (!running) return;
   const dt = Math.min(0.05, Math.max(0, now - last) / 1000); last = now;
-  advance(dt); sound(); requestAnimationFrame(frame);
+  advance(dt); audio.setWind(state === 'run' ? Math.min(1, player.speed / 60) : 0, !!player.on); requestAnimationFrame(frame);
 }
-$('menuTimes').textContent = `Time to beat: ${fmt(TIME_TO_BEAT)} seconds` + (best ? `. Your best: ${fmt(best)}` : '');
-snap(); requestAnimationFrame(frame);
-
 // lets the browser test drive the game frame by frame
-window.surf = { hands, player, course, advance, stop: () => { running = false; }, setSteer: v => { touch = { id: -1, x: 0, v }; }, get state() { return state; } };
+window.surf = { ready: false, equip: equipSaved, save, set, hands, player, course, advance, stop: () => { running = false; }, setSteer: v => { touch = { id: -1, x: 0, v }; }, get state() { return state; } };
+
+applySettings(); snap();
+try {
+  await loadModels(k => { $('loadbar').style.width = k * 100 + '%'; });
+  equipSaved(); menu(); window.surf.ready = true; requestAnimationFrame(t => { last = t; frame(t); });
+} catch (e) {
+  $('loadtext').textContent = 'The game could not load. Check your connection and reopen it.'; throw e;
+}

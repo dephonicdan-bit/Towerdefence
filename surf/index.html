@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Surf blueprint</title>
-<meta name="claude:search" content="A playable 3D surf course in the style of Counter-Strike surf maps, drawn like a blueprint with blue ramps and white grid lines. The player drags a thumb left and right to slide along steep ramps, lands along the slope for speed boosts, sees two gloved hands and a knife that does flips, and races a time to beat. Also called a surf map, movement game or time trial.">
+<meta name="claude:search" content="A playable 3D surf course in the style of Counter-Strike surf maps, drawn like a blueprint with blue ramps and white grid lines. The player drags a thumb left and right to slide along steep ramps, lands along the slope for speed boosts, sees two gloved hands and a weapon that does tricks, earns bronze, silver or gold times that pay coins for characters and weapons in a shop, and races a time to beat. Also called a surf map, movement game or time trial.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Semi+Condensed:wght@500;700;800&display=swap">
 <style>
@@ -35,11 +35,59 @@ button:focus-visible{outline:3px solid var(--ok);outline-offset:3px}
 .sheet{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:flex-end;padding:calc(24px + var(--t)) calc(24px + var(--r)) calc(28px + var(--b)) calc(24px + var(--l));background:linear-gradient(#0b2f7800 15%,#0b2f78e6 62%)}
 .sheet>div{width:100%;max-width:460px;margin:0 auto}
 h1{font-size:46px;line-height:1.05;font-weight:800;margin:0 0 10px}
+.sheet{overflow-y:auto}
 .sheet p{margin:0 0 10px}
+h2{font-size:30px;line-height:1;font-weight:800;margin:0}
+.split{justify-content:space-between;background:linear-gradient(#0b2f78cc,#0b2f7800 26%,#0b2f7800 48%,#0b2f78e6 72%)}
+.split>header{width:100%;max-width:460px;margin:0 auto}
+.page{justify-content:flex-start;background:#0b2f78f2}
+.bar{display:flex;align-items:center;gap:14px;min-height:52px}
+.back{width:52px;height:52px;border-radius:14px;background:#ffffff24;display:grid;place-items:center;flex:none}
+.page .bar{margin-bottom:18px}
+.go.second{background:#1f5cc4;color:#fff;height:56px;font-size:19px;margin-top:12px}
+.go:disabled{background:#ffffff2e;color:#fff;cursor:default}
+.go:active:not(:disabled),.item:active{transform:scale(.98)}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.coin{display:inline-flex;align-items:center;gap:6px;color:#ffe06b;font-weight:800;font-variant-numeric:tabular-nums}
+.coin::before{content:"";width:.95em;height:.95em;border-radius:50%;background:#ffc93d;box-shadow:inset 0 0 0 .14em #ffe9a3;flex:none}
+.go .coin{margin-left:8px;vertical-align:-1px}.big{font-size:24px}.bar .big{margin-left:auto}
+.name{display:flex;align-items:center;justify-content:center;gap:10px;font-size:26px;font-weight:800;margin-bottom:12px;text-shadow:0 0 10px #0b2f78,0 0 10px #0b2f78,0 0 4px #0b2f78}
+#tabs{display:grid;grid-template-columns:1fr 1fr;background:#0b2f78;border-radius:14px;padding:4px}
+#tabs button{height:46px;border-radius:11px;background:none;font-weight:700}
+#tabs [aria-selected=true]{background:#fff;color:#0b2f78}
+#items{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x proximity;margin:12px -24px 0;padding:3px 24px;scrollbar-width:none}
+#items::-webkit-scrollbar{display:none}
+.item{flex:none;width:112px;scroll-snap-align:center;padding:8px 6px 10px;border-radius:16px;background:#1f5cc4;display:flex;flex-direction:column;align-items:center;line-height:1.25}
+.item[aria-pressed=true]{box-shadow:0 0 0 3px #fff}
+.item img{width:84px;height:84px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:4px 16px;min-height:72px;padding:12px 0;border-bottom:1px solid #ffffff2b;font-size:19px;font-weight:700;cursor:pointer}
+.row small{display:block;font-size:15px;font-weight:500;color:var(--soft)}
+.slide{flex-wrap:wrap}.slide input{flex:1 0 100%}
+output{font-variant-numeric:tabular-nums}
+input[type=range]{appearance:none;-webkit-appearance:none;height:44px;margin:0;background:none;touch-action:pan-y}
+input[type=range]::-webkit-slider-runnable-track{height:10px;border-radius:5px;background:linear-gradient(90deg,#ff7a3d var(--fill,50%),#ffffff33 0)}
+input[type=range]::-moz-range-track{height:10px;border-radius:5px;background:linear-gradient(90deg,#ff7a3d var(--fill,50%),#ffffff33 0)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:32px;height:32px;margin-top:-11px;border-radius:50%;background:#fff}
+input[type=range]::-moz-range-thumb{width:32px;height:32px;border:0;border-radius:50%;background:#fff}
+input[type=checkbox]{appearance:none;-webkit-appearance:none;flex:none;width:62px;height:36px;margin:0;border-radius:18px;background:radial-gradient(circle at 18px,#fff 13px,transparent 14px) #ffffff33}
+input[type=checkbox]:checked{background:radial-gradient(circle at 44px,#fff 13px,transparent 14px) #ff7a3d}
+input:focus-visible{outline:3px solid var(--ok);outline-offset:2px}
+.medal{display:inline-block;width:1.5em;height:1.5em;border-radius:50%;vertical-align:-.4em;margin-right:.45em;flex:none;background:radial-gradient(circle,var(--m1) 0 48%,var(--m2) 50% 62%,var(--m1) 64%)}
+.gold{--m1:#ffcf3f;--m2:#c98a12}.silver{--m1:#dde6f2;--m2:#8d9bb0}.bronze{--m1:#e39a5f;--m2:#9a5426}.none{--m1:#ffffff30;--m2:#ffffff55}
+#ranks{list-style:none;margin:0 0 4px;padding:0;display:grid;grid-template-columns:repeat(3,1fr);font-variant-numeric:tabular-nums}
+#ranks li{display:grid;justify-items:center;gap:1px}#ranks .medal{margin:0 0 3px;font-size:19px}
+#headline{display:flex;align-items:center;font-size:40px}#headline small{display:block;font-size:22px;font-weight:700;color:var(--soft)}
+.load{height:8px;border-radius:4px;background:#ffffff33;overflow:hidden}.load i{display:block;height:100%;width:0;background:var(--hot);transition:width .2s}
+.note{color:var(--soft);padding-top:16px}
+.earned{display:flex;justify-content:space-between;align-items:center;margin-top:14px;padding-top:12px;border-top:1px solid #ffffff3d;font-size:19px}
 .sheet dl{display:grid;grid-template-columns:1fr auto;gap:4px 16px;margin:0 0 6px;font-variant-numeric:tabular-nums}
 .sheet dd{margin:0;font-weight:700;text-align:right}
 .go{display:block;width:100%;height:64px;margin-top:18px;border-radius:16px;background:var(--hot);color:#2a0d00;font-size:22px;font-weight:800}
-@media(orientation:landscape) and (max-height:520px){h1{font-size:34px}.sheet p{margin-bottom:4px}.go{height:52px;margin-top:10px}#time{font-size:34px}#progress{top:calc(80px + var(--t))}#speed{font-size:30px;top:calc(12px + var(--t))}#tip{top:calc(94px + var(--t))}#msg{top:32%}#steer{bottom:calc(20px + var(--b))}}
+@media(orientation:landscape) and (max-height:520px){h1{font-size:34px}.sheet p{margin-bottom:4px}.go{height:52px;margin-top:10px}#time{font-size:34px}#progress{top:calc(80px + var(--t))}#speed{font-size:30px;top:calc(12px + var(--t))}#tip{top:calc(94px + var(--t))}#msg{top:32%}#steer{bottom:calc(20px + var(--b))}
+.sheet{padding-top:calc(14px + var(--t));padding-bottom:calc(14px + var(--b))}
+.split{background:linear-gradient(90deg,#0b2f7800 40%,#0b2f78e6 62%);align-items:flex-end}.split>header,.split>div{width:46%;max-width:none;margin:0}
+.item{width:96px;padding:4px 4px 6px}.item img{width:56px;height:56px}.name{margin-bottom:6px;font-size:21px}#tabs button{height:40px}#items{margin-top:8px}.go.second{height:48px;margin-top:8px}
+#result,#paused{justify-content:flex-start}#ranks li{display:block;text-align:center}#ranks .medal{font-size:14px;margin-right:4px}#ranks .coin{margin-left:6px}}
 </style>
 </head>
 <body>
@@ -47,7 +95,7 @@ h1{font-size:46px;line-height:1.05;font-weight:800;margin:0 0 10px}
 <div id="hud" hidden>
   <div id="top">
     <div><div id="time">0.00</div><div id="target"></div></div>
-    <div id="tools"><button id="camera">View</button><button id="restart">Restart</button></div>
+    <div id="tools"><button data-go="pause">Pause</button><button data-go="play">Restart</button></div>
   </div>
   <div id="progress"></div>
   <div id="msg" role="status"></div>
@@ -55,22 +103,53 @@ h1{font-size:46px;line-height:1.05;font-weight:800;margin:0 0 10px}
   <div id="speed"><span id="units">0</span><small>u/s</small></div>
   <div id="steer"><div id="knob"></div></div>
 </div>
-<section class="sheet" id="menu"><div>
-  <h1>Surf blueprint</h1>
-  <p>Slide your thumb left or right to steer. Hold towards a ramp to stay on it.</p>
-  <p>Hold lightly to slide low and go faster. In the air, a green ring means you will land along the slope and get a boost.</p>
-  <p id="menuTimes"></p>
-  <button class="go" id="start">Drop in</button>
+<section class="sheet" id="loading"><div><h1>Surf blueprint</h1><p id="loadtext">Loading</p><div class="load"><i id="loadbar"></i></div></div></section>
+<section class="sheet split" id="menu" hidden>
+  <header><h1>Surf blueprint</h1><p id="menuTimes"></p></header>
+  <div>
+    <ul id="ranks"></ul>
+    <button class="go" data-go="play">Play</button>
+    <button class="go second" data-go="shop">Shop <span class="coin coins">0</span></button>
+    <div class="pair"><button class="go second" data-go="settings">Settings</button><button class="go second" data-go="audio">Audio</button></div>
+  </div>
+</section>
+<section class="sheet split" id="shop" hidden>
+  <header class="bar"><button class="back" data-go="menu" aria-label="Back to the menu"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><h2>Shop</h2><span class="coin coins big">0</span></header>
+  <div>
+    <div class="name"><b id="itemName"></b></div>
+    <div id="tabs" role="tablist"><button role="tab" data-tab="characters">Characters</button><button role="tab" data-tab="weapons">Weapons</button></div>
+    <div id="items"></div>
+    <button class="go" id="buy"></button>
+  </div>
+</section>
+<section class="sheet page" id="settings" hidden><div>
+  <header class="bar"><button class="back" data-go="menu" aria-label="Back to the menu"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><h2>Settings</h2></header>
+  <label class="row slide" for="sensitivity"><span>Steering sensitivity</span><output></output>
+    <input type="range" min="0" max="100" step="5" id="sensitivity" data-set="sensitivity"></label>
+  <label class="row" for="behind"><span>Camera behind the player<small>Off is the chest view with hands</small></span><input type="checkbox" role="switch" id="behind" data-set="behind"></label>
+  <label class="row" for="ring"><span>Landing ring<small>Shows where you will land and how well</small></span><input type="checkbox" role="switch" id="ring" data-set="ring"></label>
+  <label class="row" for="tilt"><span>Camera tilt<small>Turn off if leaning makes you queasy</small></span><input type="checkbox" role="switch" id="tilt" data-set="tilt"></label>
+</div></section>
+<section class="sheet page" id="audio" hidden><div>
+  <header class="bar"><button class="back" data-go="menu" aria-label="Back to the menu"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><h2>Audio</h2></header>
+  <label class="row slide" for="music"><span>Music</span><output></output>
+    <input type="range" min="0" max="100" step="5" id="music" data-set="music"></label>
+  <label class="row slide" for="effects"><span>Sound effects</span><output></output>
+    <input type="range" min="0" max="100" step="5" id="effects" data-set="effects"></label>
+  <p class="note">No sound on iPhone? Check that silent mode is off.</p>
 </div></section>
 <section class="sheet" id="result" hidden><div>
   <h1 id="headline"></h1>
   <p id="verdict"></p>
   <dl id="stats"></dl>
-  <button class="go" id="again">Go again</button>
+  <div class="earned"><b>Coins earned</b><span class="coin big" id="earned"></span></div>
+  <button class="go" data-go="play">Go again</button>
+  <div class="pair"><button class="go second" data-go="shop">Shop</button><button class="go second" data-go="menu">Menu</button></div>
 </div></section>
 <section class="sheet" id="paused" hidden><div>
   <h1>Paused</h1>
-  <button class="go" id="resume">Carry on</button>
+  <button class="go" data-go="resume">Carry on</button>
+  <div class="pair"><button class="go second" data-go="play">Restart</button><button class="go second" data-go="menu">Menu</button></div>
 </div></section>
 <script type="module" src="game.js"></script>
 </body>

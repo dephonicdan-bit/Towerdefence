@@ -1,13 +1,22 @@
 # Surf blueprint
 
-A Counter-Strike style surf course for the phone browser. Plain shapes for now: movement and timing first, design later.
+A Counter-Strike style surf course for the phone browser: one timed course, medals, coins and a shop.
 
-- `physics.js` surf movement and every number that sets the feel (`TUNE`)
-- `course.js` the ramps as a list, and `TIME_TO_BEAT`
-- `hands.js` first person hands, the knife and its tricks (looks only)
-- `game.js`, `index.html` 3D view, touch and keyboard steering, timer, screens
-- `vendor/` three.js 0.160 (MIT)
+| File | What it holds |
+| --- | --- |
+| `items.js` | Shop items and prices, bronze, silver and gold times, coins for each |
+| `course.js` | The ramps, as a list |
+| `physics.js` | Surf movement and every number that sets the feel (`TUNE`) |
+| `hands.js` | First person hands and weapon tricks (looks only) |
+| `models.js` | Loads the models, bends the hands, lights them |
+| `audio.js` | Music and sound effects, made in code |
+| `store.js` | Saved coins, items, settings and best time (this browser only) |
+| `game.js`, `index.html` | View, steering, menus, shop |
+| `art/`, `models/` | Blender scripts, and the models they produce |
+| `vendor/` | three.js 0.160 (MIT) |
 
-Run it: `python3 -m http.server` in this folder, then open the address it prints. Keys: A/D or arrows, R to restart.
+Run it: `python3 -m http.server` in this folder. Keys: A/D or arrows, R to restart, Esc to pause.
 
-Check it: `node test/run.mjs` plays the course with simulated players. `node test/browser.cjs <folder>` plays the page on an emulated iPhone and saves screenshots (needs Playwright).
+Change a model: `pip install bpy`, then `python3 art/build.py hands weapons figures` (any subset).
+
+Check it: `node test/run.mjs` plays the course with simulated players and checks the shop rules. `node test/browser.cjs <folder> [menus|course]` uses the page on an emulated iPhone and saves screenshots (needs Playwright).
